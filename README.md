@@ -17,9 +17,7 @@
 1. **边缘节点状态感知与资源监控**
    - `bandwidth_server` 节点运行在各 Jetson Orin Nano 上，通过 `tegrastats_parser` 实时采集 GPU 利用率（`GR3D_FREQ`）、可用内存、整机功耗（`VDD_IN`）和 CPU 利用率，并结合本机队列与活跃任务数向 `/server_status` 广播节点状态。
 2. **分布式多指标动态调度与准入控制**
-   - 客户端默认采用**分布式调度模式**（`decision_mode:=distributed`），基于本地缓存的节点状态按加权公式择优选服：
-     $$\text{Score} = 0.45 \cdot \frac{1}{1 + Q_{\text{total}}} + 0.30 \cdot \left(1 - \frac{\text{GPU}\%}{100}\right) + 0.15 \cdot \frac{\text{RAM}_{\text{avail}}\%}{100} + 0.10 \cdot \left(1 - \frac{P}{15000\,\text{mW}}\right)$$
-     其中 $Q_{\text{total}} = \text{queue\_len} + \text{active\_tasks}$，权重优先级依次为：**队列负载 > GPU 利用率 > 可用内存 > 功耗**。
+   - 客户端默认采用**分布式调度模式**（`decision_mode:=distributed`），基于本地缓存的节点状态按加权公式择优选服，权重优先级依次为：**队列负载 > GPU 利用率 > 可用内存 > 功耗**。
    - 目标服务器通过 TCP 预留握手实施并发准入控制（默认 `max_active_tasks=1`、`max_pending_reservations=10`）；若被拒绝，客户端自动对该节点冷却并重试其他可用节点。
    - 保留 `central_controller` 节点，支持切换回集中式调度模式用于对照实验。
 3. **基于 Neurosurgeon 的 DNN 逐层动态切分与端边协同推理**
@@ -37,7 +35,7 @@
 - **网络环境**：所有节点处于同一局域网，且配置相同的 `ROS_DOMAIN_ID`
 
 ### 软件依赖
-- **操作系统**：Ubuntu（适配 ROS 2 与 Jetson JetPack 环境）
+- **操作系统**：Ubuntu 22.04（适配 ROS 2 与 Jetson JetPack 环境）
 - **通信框架**：ROS 2（使用 `colcon` 构建 `ament_cmake` / `ament_python` 功能包）
 - **Python 版本**：Python 3.8+（代码保持 Python 3.8 语法兼容）
 - **主要 Python 库**：`torch`、`torchvision`、`numpy`、`Pillow`、`scikit-learn`、`joblib`、`tkinter`（监控面板用）
@@ -53,14 +51,14 @@
 
 ## 操作指令及顺序
 
-### 0. 编译工作空间（在各节点 ROS 2 工作空间根目录执行）
+### 1. 编译工作空间（在各节点 ROS 2 工作空间根目录执行）
 
 ```bash
 colcon build --packages-select offload_interfaces offload_system
 source install/setup.bash
 ```
 
-### 1. 默认分布式模式启动顺序
+### 2. 默认分布式模式启动顺序
 
 按 **边缘服务器（`bandwidth_server` → `cloud_inference`）→ 监控面板 → 客户端** 的顺序依次启动：
 
@@ -112,7 +110,7 @@ ros2 run offload_system edge_client --ros-args \
 > - `-p bandwidth_cache_ttl_sec:=4.0`：带宽与分割点缓存有效期（秒）
 > - `-p w_queue:=0.45 -p w_gpu:=0.30 -p w_mem:=0.15 -p w_power:=0.10`：多指标调度权重
 
-### 2. 集中式兼容模式（可选对照实验）
+### 3. 集中式兼容模式（可选对照实验）
 
 如需使用集中式中央控制器进行调度：
 
